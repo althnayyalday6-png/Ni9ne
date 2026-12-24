@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>بوتاتي والتجديد | NI9NE</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main>
+    <div class="page-hero">
+      <div class="wrap">
+        <span class="eyebrow">الاشتراكات</span>
+        <h1>بوتاتي</h1>
+        <p>اشتراكاتك النشطة، والأيام المتبقية لكل بوت، وتجديد الاشتراك بضغطة.</p>
+        <div class="tabs" id="tabs" style="margin-top:20px">
+          <button class="tab on" data-t="mine">بوتاتي</button>
+          <button class="tab" data-t="renew">التجديد</button>
+        </div>
+      </div>
+    </div>
+
+    <section style="padding-top:20px">
+      <div class="wrap">
+        <div id="secMine">
+          <div id="gateMine" class="glass empty-box" hidden>
+            <h2 style="font-size:1.5rem;color:var(--ink);margin-bottom:8px">سجّل دخولك لعرض بوتاتك</h2>
+            <p>اربط حسابك بديسكورد لتظهر اشتراكاتك هنا.</p>
+            <div style="margin-top:20px"><button class="gbtn solid big" data-login>ربط ديسكورد</button></div>
+          </div>
+          <div id="subs" class="subs"></div>
+        </div>
+
+        <div id="secRenew" hidden>
+          <div class="plans" id="plans"></div>
+          <div class="glass ccoupon">
+            <div><b>عندك كود خصم؟</b><small style="color:var(--muted);display:block">أدخله في السلة عند إتمام التجديد.</small></div>
+            <button class="gbtn p" data-action="cart">فتح السلة</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="assets/js/common.js"></script>
+  <script>
+    var orders = [];
+
+    function showTab(t) {
+      document.getElementById('secMine').hidden = t !== 'mine';
+      document.getElementById('secRenew').hidden = t !== 'renew';
+      document.querySelectorAll('#tabs .tab').forEach(function (x) { x.classList.toggle('on', x.dataset.t === t); });
+      history.replaceState(null, '', t === 'renew' ? '#renew' : '#mine');
+    }
+
+    function subCard(s) {
+      var label = s.status === 'expired' ? 'منتهٍ' : s.status === 'soon' ? 'ينتهي قريبًا' : 'نشط';
+      var pillCls = s.status === 'active' ? '' : 'warn';
+      var left = s.left > 0 ? s.left + ' يوم' : 'انتهى';
+      return '<article class="glass sub reveal">' +
+        '<div class="sub-top">' +
+          '<div class="gauge" style="background:conic-gradient(var(--y) ' + s.pct + '%, var(--line) 0)"><span>' + (s.left > 0 ? s.left : 0) + '</span></div>' +
+          '<div><h3>' + NI9NE.esc(s.name) + '</h3><small>الخطة: ' + s.plan + '</small><br>' +
+          '<span class="pill ' + pillCls + '">' + label + '</span></div>' +
+        '</div>' +
+        '<div class="meta">' +
+          '<div><b>' + left + '</b><span>المتبقي</span></div>' +
+          '<div><b>' + s.expires.toLocaleDateString('ar-SA', { day: 'numeric', month: 'short', year: 'numeric' }) + '</b><span>ينتهي في</span></div>' +
+        '</div>' +
+        '<div class="sub-actions">' +
+          '<button class="gbtn p" data-renew="' + NI9NE.esc(s.id) + '">تجديد</button>' +
+          '<a class="gbtn p" href="orders.html">الفواتير</a>' +
+        '</div>' +
+      '</article>';
+    }
+
+    function renderSubs() {
+      var subs = NI9NE.subscriptionsOf(orders);
+      document.getElementById('subs').innerHTML = subs.length
+        ? subs.map(subCard).join('')
+        : '<div class="glass empty-box" style="grid-column:1/-1"><h3 style="font-size:1.3rem;color:var(--ink);margin-bottom:6px">ما عندك اشتراكات نشطة</h3><p>اشترك في بوت المتاجر وسيظهر هنا مع العد التنازلي.</p><div style="margin-top:18px"><a class="gbtn p big" href="index.html#bot">اشترك الآن</a></div></div>';
+      NI9NE.observeReveal();
+    }
+
+    function renderPlans() {
+      var plans = NI9NE.products.filter(function (p) { return String(p.id).indexOf('bot-') === 0; });
+      document.getElementById('plans').innerHTML = plans.map(function (p) {
+        var hot = p.days >= 365;
+        return '<div class="glass plan2' + (hot ? ' hot' : '') + ' reveal">' +
+          '<span class="tag2">' + (hot ? 'الأوفر' : 'مرن') + '</span>' +
+          '<h3 style="font-size:1.4rem">' + NI9NE.esc(p.name) + '</h3>' +
+          '<p>' + NI9NE.esc(p.desc) + '</p>' +
+          '<div class="big">' + NI9NE.esc(p.price) + ' <small>ر.س / ' + NI9NE.esc(p.unit) + '</small></div>' +
+          '<ul>' + p.features.map(function (f) { return '<li>' + NI9NE.esc(f) + '</li>'; }).join('') + '</ul>' +
+          '<button class="gbtn' + (hot ? '' : ' p') + '" data-renew="' + NI9NE.esc(p.id) + '">أضف للتجديد</button>' +
+        '</div>';
+      }).join('');
+    }
+
+    document.getElementById('tabs').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-t]');
+      if (b) showTab(b.dataset.t);
+    });
+
+    document.addEventListener('click', function (e) {
+      var r = e.target.closest('[data-renew]');
+      if (r) NI9NE.cart.add(r.dataset.renew);
+      if (e.target.closest('[data-login]')) document.querySelector('[data-action="login"]').click();
+    });
+
+    NI9NE.init('bots').then(async function () {
+      renderPlans();
+      showTab(location.hash === '#renew' ? 'renew' : 'mine');
+      if (!NI9NE.state.user) {
+        document.getElementById('gateMine').hidden = false;
+        return;
+      }
+      try { orders = await NI9NE.api.myOrders(); } catch (e) { orders = []; }
+      renderSubs();
+    });
+  </script>
+</body>
+</html>

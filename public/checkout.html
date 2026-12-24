@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>إتمام الطلب | NI9NE</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main>
+    <div class="page-hero">
+      <div class="wrap">
+        <span class="eyebrow">إتمام الطلب</span>
+        <h1>الدفع والتأكيد</h1>
+        <div class="steps3">
+          <div class="done"><i>1</i><span>السلة</span></div>
+          <div class="cur"><i>2</i><span>الدفع</span></div>
+          <div><i>3</i><span>التأكيد</span></div>
+        </div>
+      </div>
+    </div>
+
+    <section style="padding-top:24px">
+      <div class="wrap co">
+        <div class="co-main">
+          <div class="glass note" id="loginNote" hidden>
+            <div><b>سجّل دخولك بديسكورد لإتمام الطلب</b><small>نربط الطلب بحسابك ونرسل لك التفعيل في سيرفر الدعم.</small></div>
+            <button class="gbtn solid" id="loginGo">ربط ديسكورد</button>
+          </div>
+
+          <div class="glass block reveal">
+            <div class="bh"><span class="num">01</span><h3>المنتجات</h3></div>
+            <div id="items" class="items"></div>
+            <div id="cpn" class="cpnwrap"></div>
+          </div>
+
+          <div class="glass block reveal">
+            <div class="bh"><span class="num">02</span><h3>طريقة الدفع</h3></div>
+            <div class="methods" id="methods"></div>
+            <div id="payDetails"></div>
+          </div>
+
+          <div class="glass block reveal">
+            <div class="bh"><span class="num">03</span><h3>بيانات التحويل</h3></div>
+            <div class="form2">
+              <label class="field">
+                <span>اسم المحوّل <em>مطلوب</em></span>
+                <input id="sender" placeholder="الاسم كما يظهر في التحويل" maxlength="60" autocomplete="name">
+                <small>يجب أن يطابق اسم صاحب الحساب الذي حوّلت منه.</small>
+              </label>
+              <div class="field">
+                <span>صورة إيصال التحويل <em>مطلوب</em></span>
+                <label class="drop" id="drop">
+                  <input id="receipt" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+                  <div id="dropInner">
+                    <div class="dicon">+</div>
+                    <b>اضغط لاختيار صورة الإيصال</b>
+                    <small>PNG أو JPG أو WEBP، حتى 10 ميجابايت</small>
+                  </div>
+                </label>
+              </div>
+            </div>
+            <ol class="howto">
+              <li><span>1</span>حوّل المبلغ الظاهر أعلاه إلى الحساب أو امسح رمز QR.</li>
+              <li><span>2</span>اكتب اسم المحوّل وارفق صورة الإيصال.</li>
+              <li><span>3</span>اضغط "تأكيد الطلب" لإنشاء الطلب ورقم المرجع.</li>
+            </ol>
+          </div>
+        </div>
+
+        <aside class="co-side glass">
+          <h3>ملخص الطلب</h3>
+          <div class="trow"><span>المجموع الفرعي</span><b id="sSub">0 ر.س</b></div>
+          <div class="trow disc" id="sDiscRow" style="display:none"><span>الخصم</span><b id="sDisc">0 ر.س</b></div>
+          <div class="tot"><span>الإجمالي</span><b id="sTot">0 ر.س</b></div>
+          <div class="formerr" id="formErr"></div>
+          <button class="gbtn solid big" id="confirmBtn" style="width:100%" disabled>تأكيد الطلب</button>
+          <p class="fine">يراجع فريقنا التحويل خلال ساعات العمل، وتظهر حالة الطلب في صفحة طلباتي.</p>
+          <div class="secure"><span>🔒</span> لا نطلب بيانات بطاقتك البنكية على الموقع.</div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="assets/js/common.js"></script>
+  <script>
+    var selectedMethod = null;
+    var receiptData = null;
+
+    function methodsHTML() {
+      if (!NI9NE.payments.length) return '<div class="empty">لا توجد طرق دفع مفعّلة حاليًا.</div>';
+      return NI9NE.payments.map(function (m) {
+        var on = selectedMethod && selectedMethod.id === m.id;
+        return '<button type="button" class="mopt' + (on ? ' on' : '') + '" data-method="' + NI9NE.esc(m.id) + '">' +
+          '<span class="radio"></span><div><b>' + NI9NE.esc(m.label) + '</b><small>' + NI9NE.esc(m.bank || '') + '</small></div></button>';
+      }).join('');
+    }
+
+    function detailsHTML() {
+      var m = selectedMethod;
+      if (!m) return '';
+      var total = NI9NE.cart.total();
+      var qrText = 'IBAN ' + m.iban + ' | ' + (m.holder || '') + ' | ' + total + ' SAR';
+      var qr = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=10&data=' + encodeURIComponent(qrText);
+      return '<div class="bankcard">' +
+        '<div class="bank">' +
+          '<div class="brow"><span>البنك</span><b>' + NI9NE.esc(m.bank || '—') + '</b></div>' +
+          '<div class="brow"><span>اسم الحساب</span><b>' + NI9NE.esc(m.holder || '—') + '</b></div>' +
+          '<div class="brow"><span>الآيبان</span><b class="ltr">' + NI9NE.esc(m.iban) + '</b><button class="gbtn sm" data-copy="' + NI9NE.esc(m.iban) + '">نسخ</button></div>' +
+          '<div class="brow amt"><span>المبلغ المطلوب</span><b>' + NI9NE.sar(total) + '</b></div>' +
+        '</div>' +
+        '<div class="qrbox"><img src="' + qr + '" alt="QR للتحويل"><small>امسح للتحويل السريع</small></div>' +
+      '</div>';
+    }
+
+    function renderItems() {
+      var L = NI9NE.cart.items().map(function (i) {
+        var p = NI9NE.products.find(function (x) { return x.id === i.id; });
+        return p ? { p: p, qty: i.qty } : null;
+      }).filter(Boolean);
+      document.getElementById('items').innerHTML = L.length
+        ? L.map(function (x) {
+            return '<div class="ci"><div><b>' + NI9NE.esc(x.p.name) + '</b><small>' + NI9NE.sar(x.p.price) + ' × ' + x.qty + '</small></div>' +
+              '<div class="qc">' +
+                '<button class="gbtn ico" data-qty="' + x.p.id + '" data-d="-1" aria-label="إنقاص">−</button>' +
+                '<span>' + x.qty + '</span>' +
+                '<button class="gbtn ico" data-qty="' + x.p.id + '" data-d="1" aria-label="زيادة">+</button>' +
+                '<button class="gbtn ico" data-rm="' + x.p.id + '" aria-label="حذف">✕</button>' +
+              '</div></div>';
+          }).join('')
+        : '<div class="empty">السلة فارغة. <a href="index.html#bot" class="link">اختر بوتك</a></div>';
+    }
+
+    function renderSummary() {
+      var disc = NI9NE.cart.discount();
+      document.getElementById('sSub').textContent = NI9NE.sar(NI9NE.cart.subtotal());
+      document.getElementById('sDisc').textContent = '− ' + NI9NE.sar(disc);
+      document.getElementById('sDiscRow').style.display = disc > 0 ? 'flex' : 'none';
+      document.getElementById('sTot').textContent = NI9NE.sar(NI9NE.cart.total());
+      document.getElementById('confirmBtn').disabled = !NI9NE.state.user || !NI9NE.cart.items().length;
+      document.getElementById('loginNote').hidden = !!NI9NE.state.user;
+    }
+
+    function renderAll() {
+      renderItems();
+      document.getElementById('cpn').innerHTML = NI9NE.cart.items().length ? NI9NE.couponBoxHTML() : '';
+      document.getElementById('methods').innerHTML = methodsHTML();
+      document.getElementById('payDetails').innerHTML = detailsHTML();
+      renderSummary();
+    }
+
+    function setError(msg) {
+      var el = document.getElementById('formErr');
+      el.textContent = msg || '';
+      el.style.display = msg ? 'block' : 'none';
+    }
+
+    function compressReceipt(file) {
+      return new Promise(function (resolve, reject) {
+        var img = new Image();
+        img.onload = function () {
+          var max = 1280;
+          var k = Math.min(1, max / Math.max(img.width, img.height));
+          var w = Math.round(img.width * k), h = Math.round(img.height * k);
+          var c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          var ctx = c.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          var q = 0.85;
+          var data = c.toDataURL('image/jpeg', q);
+          while (data.length > 380000 && q > 0.4) { q -= 0.1; data = c.toDataURL('image/jpeg', q); }
+          resolve(data);
+        };
+        img.onerror = function () { reject(new Error('تعذر قراءة الصورة، جرّب صورة أخرى')); };
+        img.src = URL.createObjectURL(file);
+      });
+    }
+
+    document.addEventListener('change', async function (e) {
+      if (e.target.id !== 'receipt') return;
+      var file = e.target.files && e.target.files[0];
+      if (!file) return;
+      if (!/^image\//.test(file.type)) { setError('الملف يجب أن يكون صورة'); return; }
+      try {
+        receiptData = await compressReceipt(file);
+        document.getElementById('dropInner').innerHTML =
+          '<img class="rprev" src="' + receiptData + '" alt="معاينة الإيصال">' +
+          '<small>تم إرفاق الإيصال — ' + NI9NE.esc(file.name) + '</small>';
+        document.getElementById('drop').classList.add('ok');
+        setError('');
+      } catch (err) { setError(err.message); }
+    });
+
+    document.addEventListener('click', async function (e) {
+      var t;
+      if ((t = e.target.closest('[data-method]'))) {
+        selectedMethod = NI9NE.payments.find(function (m) { return m.id === t.dataset.method; }) || null;
+        document.getElementById('methods').innerHTML = methodsHTML();
+        document.getElementById('payDetails').innerHTML = detailsHTML();
+        return;
+      }
+      if ((t = e.target.closest('[data-qty]'))) { NI9NE.cart.qty(t.dataset.qty, Number(t.dataset.d)); return; }
+      if ((t = e.target.closest('[data-rm]'))) { NI9NE.cart.remove(t.dataset.rm); return; }
+      if ((t = e.target.closest('[data-copy]'))) {
+        var val = t.dataset.copy;
+        if (navigator.clipboard) navigator.clipboard.writeText(val).then(function () { NI9NE.toast('تم نسخ الآيبان'); }, function () { NI9NE.toast('انسخه يدويًا'); });
+        else NI9NE.toast('انسخه يدويًا');
+        return;
+      }
+      if (e.target.closest('#loginGo')) { document.querySelector('[data-action="login"]').click(); return; }
+      if (e.target.closest('#confirmBtn')) { confirmOrder(); }
+    });
+
+    async function confirmOrder() {
+      setError('');
+      var btn = document.getElementById('confirmBtn');
+      var name = document.getElementById('sender').value.trim();
+      var items = NI9NE.cart.items();
+      if (!NI9NE.state.user) return setError('سجّل دخولك بديسكورد أولًا');
+      if (!items.length) return setError('السلة فارغة');
+      if (!selectedMethod) return setError('اختر طريقة الدفع');
+      if (name.length < 2) return setError('اكتب اسم المحوّل كما يظهر في التحويل');
+      if (!receiptData) return setError('أرفق صورة إيصال التحويل');
+
+      btn.disabled = true;
+      try {
+        var o = await NI9NE.api.createOrder(items, NI9NE.cart.coupon(), {
+          methodId: selectedMethod.id, senderName: name, receipt: receiptData
+        });
+        NI9NE.cart.clear();
+        NI9NE.toast('تم إنشاء الطلب ' + o.id + ' — جارٍ مراجعة التحويل');
+        setTimeout(function () { location.href = 'orders.html'; }, 1200);
+      } catch (err) {
+        setError(err.message);
+        btn.disabled = false;
+      }
+    }
+
+    document.addEventListener('cart:change', renderAll);
+
+    NI9NE.init('checkout').then(function () {
+      selectedMethod = NI9NE.payments[0] || null;
+      renderAll();
+      NI9NE.observeReveal();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NI9NE | منصة بوتات ديسكورد</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main>
+    <div class="hero">
+      <div class="wrap">
+        <span class="kicker"><i></i> كل الأنظمة تعمل الآن</span>
+        <h1>منصة بوتات ديسكورد <span class="hl">أسرع وأذكى</span> لمتجرك</h1>
+        <p class="lead">إدارة المنتجات والشراء الذاتي والتذاكر والمخزون من مكان واحد، بتصميم بسيط وأدوات تنجز عملك في ثوانٍ.</p>
+        <div class="btns">
+          <a href="#bot" class="gbtn p big">اشترك في بوت المتاجر</a>
+          <a href="status.html" class="gbtn p big">حالة الخدمات</a>
+        </div>
+      </div>
+    </div>
+
+    <section id="features">
+      <div class="wrap">
+        <div class="head reveal">
+          <div><span class="eyebrow">المميزات</span><h2>كل ما تحتاجه</h2></div>
+          <p>أدوات بسيطة تبيع أكثر وتدير أقل، وكل إجراء يتم بضغطة واحدة.</p>
+        </div>
+        <div class="feat">
+          <div class="fc glass reveal"><div class="ico"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></div><h3>شراء ذاتي فوري</h3><p>يشتري العميل من داخل ديسكورد مع تسليم تلقائي.</p></div>
+          <div class="fc glass reveal"><div class="ico"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 12l9 4 9-4"/><path d="M3 17l9 4 9-4"/></svg></div><h3>مخزون لحظي</h3><p>تتبع الكميات مباشرة وتنبيه عند انخفاض المخزون.</p></div>
+          <div class="fc glass reveal"><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 10h8M8 14h5"/></svg></div><h3>تذاكر ذكية</h3><p>ذكاء اصطناعي يرد على الأسئلة ويحوّل الباقي لفريقك.</p></div>
+          <div class="fc glass reveal"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></div><h3>صلاحيات الفريق</h3><p>دخول بحساب ديسكورد وصلاحيات مرنة لكل عضو.</p></div>
+          <div class="fc glass reveal"><div class="ico"><svg viewBox="0 0 24 24"><path d="M3 20V10M9 20V4M15 20v-7M21 20H3"/></svg></div><h3>تقارير واضحة</h3><p>رسوم بيانية للمبيعات وأكثر المنتجات طلبًا.</p></div>
+          <div class="fc glass reveal"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></div><h3>حماية مستمرة</h3><p>حماية من السبام والروابط المشبوهة على مدار الساعة.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="bot">
+      <div class="wrap">
+        <div class="head reveal">
+          <div><span class="eyebrow">بوت المتاجر</span><h2>بوت واحد يكفي متجرك</h2></div>
+          <p>بوت شراء ذاتي كامل بتوكن خاص فيك، يشتغل على سيرفرك بدون برمجة.</p>
+        </div>
+        <div class="show reveal">
+          <div class="stage">
+            <div class="grid-bg"></div>
+            <div class="robot">
+              <div class="frame"></div>
+              <div class="core"><svg viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7V5a3 3 0 0 1 6 0v2"/></svg></div>
+              <div class="scan"></div>
+            </div>
+            <span class="tag-float a">تسليم تلقائي ✓</span>
+            <span class="tag-float b">24 / 7</span>
+          </div>
+          <div class="info">
+            <span class="tl">ALL-IN-ONE · STORE BOT</span>
+            <h3 id="pName">بوت المتاجر</h3>
+            <p class="desc" id="pDesc"></p>
+            <div class="toggle" id="plans">
+              <button class="on" data-plan="bot-store">شهري</button>
+              <button data-plan="bot-annual">سنوي <em>الأوفر</em></button>
+            </div>
+            <div class="price"><b id="pNum">15</b><span id="pLbl">ريال / شهريًا</span></div>
+            <div class="fgrid" id="fgrid"></div>
+            <div class="cta">
+              <button class="gbtn solid big" id="botAdd" style="flex:1">أضف للسلة</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="assets/js/common.js"></script>
+  <script>
+    var currentPlan = 'bot-store';
+
+    function product(id) {
+      return NI9NE.products.find(function (p) { return p.id === id; });
+    }
+
+    function showPlan(id) {
+      var p = product(id);
+      if (!p) return;
+      currentPlan = id;
+      document.querySelectorAll('[data-plan]').forEach(function (b) { b.classList.toggle('on', b.dataset.plan === id); });
+      document.getElementById('pName').textContent = p.name;
+      document.getElementById('pDesc').textContent = p.desc;
+      document.getElementById('pNum').textContent = p.price;
+      document.getElementById('pLbl').textContent = 'ريال / ' + p.unit;
+      document.getElementById('fgrid').innerHTML = p.features.map(function (f) {
+        return '<div class="chip"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>' + NI9NE.esc(f) + '</div>';
+      }).join('');
+    }
+
+    document.querySelectorAll('[data-plan]').forEach(function (b) {
+      b.addEventListener('click', function () { showPlan(b.dataset.plan); });
+    });
+    document.getElementById('botAdd').addEventListener('click', function () {
+      NI9NE.cart.add(currentPlan);
+    });
+
+    document.addEventListener('settings:ready', function () { showPlan(currentPlan); });
+    NI9NE.init('home').then(function () { showPlan(currentPlan); NI9NE.observeReveal(); });
+  </script>
+</body>
+</html>

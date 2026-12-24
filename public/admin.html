@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>لوحة الإدارة | NI9NE</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main>
+    <div class="page-hero">
+      <div class="wrap">
+        <span class="eyebrow">الإدارة</span>
+        <h1>لوحة التحكم</h1>
+        <p>الطلبات وإيصالات التحويل، والأسعار ومميزات الباقات، وطرق الدفع. تظهر هذه الصفحة فقط لحسابات الإدارة.</p>
+      </div>
+    </div>
+
+    <section style="padding-top:24px">
+      <div class="wrap">
+        <div id="gate" class="glass empty-box" hidden>
+          <h2 style="font-size:1.5rem;color:var(--ink);margin-bottom:8px">غير مصرح</h2>
+          <p>سجّل دخولك بحساب يملك رتبة الإدارة في ديسكورد.</p>
+        </div>
+
+        <div id="panel" hidden>
+          <nav class="atabs" id="atabs">
+            <button class="atab on" data-tab="orders">الطلبات</button>
+            <button class="atab" data-tab="products">الأسعار والمميزات</button>
+            <button class="atab" data-tab="payments">طرق الدفع</button>
+          </nav>
+
+          <!-- ORDERS -->
+          <div id="t-orders">
+            <div class="stats">
+              <div class="glass stat"><b id="sAll">0</b><span>كل الطلبات</span></div>
+              <div class="glass stat"><b id="sPending">0</b><span>بانتظار المراجعة</span></div>
+              <div class="glass stat"><b id="sDone">0</b><span>تم التسليم</span></div>
+              <div class="glass stat"><b id="sRev">0 ر.س</b><span>إجمالي المبيعات</span></div>
+            </div>
+            <div class="filters" id="filters">
+              <button class="tab on" data-f="all">الكل</button>
+              <button class="tab" data-f="pending">قيد المراجعة</button>
+              <button class="tab" data-f="paid">تم الدفع</button>
+              <button class="tab" data-f="delivered">تم التسليم</button>
+              <button class="tab" data-f="cancelled">ملغي</button>
+            </div>
+            <div class="olist" id="orders"></div>
+          </div>
+
+          <!-- PRODUCTS -->
+          <div id="t-products" hidden>
+            <div class="savebar">
+              <div><b>الأسعار والمميزات</b><small>التعديلات تظهر للعملاء فور الحفظ. المميزات: سطر لكل ميزة.</small></div>
+              <button class="gbtn solid" data-save>حفظ التغييرات</button>
+            </div>
+            <div class="pgrid2" id="plist"></div>
+          </div>
+
+          <!-- PAYMENTS -->
+          <div id="t-payments" hidden>
+            <div class="savebar">
+              <div><b>طرق الدفع</b><small>المفعّلة فقط تظهر للعميل في صفحة الدفع، ويجب تفعيل واحدة على الأقل.</small></div>
+              <div class="sb-actions">
+                <button class="gbtn p" id="addM">+ إضافة طريقة</button>
+                <button class="gbtn solid" data-save>حفظ التغييرات</button>
+              </div>
+            </div>
+            <div class="mgrid" id="mlist"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="assets/js/common.js"></script>
+  <script>
+    var draft = { products: [], payments: [] };
+    var orders = [];
+    var ofilter = 'all';
+
+    /* ---------- tabs ---------- */
+    document.getElementById('atabs').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-tab]');
+      if (!b) return;
+      document.querySelectorAll('#atabs .atab').forEach(function (x) { x.classList.toggle('on', x === b); });
+      ['orders', 'products', 'payments'].forEach(function (t) {
+        document.getElementById('t-' + t).hidden = t !== b.dataset.tab;
+      });
+    });
+
+    /* ---------- orders ---------- */
+    function orderCard(o) {
+      var pay = o.payment || {};
+      var receipt = pay.receipt
+        ? '<button class="thumb" data-img="' + NI9NE.esc(pay.receipt) + '" aria-label="عرض الإيصال"><img src="' + NI9NE.esc(pay.receipt) + '" alt="إيصال"></button>'
+        : '<span class="muted">لا يوجد إيصال</span>';
+      var items = o.items.map(function (i) { return NI9NE.esc(i.name) + ' × ' + i.qty; }).join('، ');
+      var opts = ['pending', 'paid', 'delivered', 'cancelled'].map(function (s) {
+        return '<option value="' + s + '"' + (o.status === s ? ' selected' : '') + '>' + NI9NE.STATUS_AR[s] + '</option>';
+      }).join('');
+      return '<article class="glass ordc">' +
+        '<div class="ordc-top">' +
+          '<div><b class="oid">#' + NI9NE.esc(o.id) + '</b><small>' + NI9NE.esc(o.username) + ' · ' + new Date(o.createdAt).toLocaleString('ar-SA') + '</small></div>' +
+          '<select class="ostat" data-id="' + NI9NE.esc(o.id) + '">' + opts + '</select>' +
+        '</div>' +
+        '<div class="ordc-body">' +
+          '<div class="ordc-info">' +
+            '<div class="kv"><span>المنتجات</span><b>' + items + '</b></div>' +
+            '<div class="kv"><span>الإجمالي</span><b>' + NI9NE.sar(o.total) + (o.discount ? ' <em class="pct">خصم ' + NI9NE.esc(o.coupon) + '</em>' : '') + '</b></div>' +
+            '<div class="kv"><span>طريقة الدفع</span><b>' + NI9NE.esc(pay.label || '—') + '</b></div>' +
+            '<div class="kv"><span>اسم المحوّل</span><b class="sender">' + NI9NE.esc(pay.senderName || '—') + '</b></div>' +
+          '</div>' +
+          '<div class="ordc-rec">' + receipt + '</div>' +
+        '</div>' +
+      '</article>';
+    }
+
+    function renderOrders() {
+      var list = ofilter === 'all' ? orders : orders.filter(function (o) { return o.status === ofilter; });
+      document.getElementById('orders').innerHTML = list.length
+        ? list.map(orderCard).join('')
+        : '<div class="glass empty-box"><b>لا توجد طلبات في هذا التصنيف</b></div>';
+      document.getElementById('sAll').textContent = orders.length;
+      document.getElementById('sPending').textContent = orders.filter(function (o) { return o.status === 'pending'; }).length;
+      document.getElementById('sDone').textContent = orders.filter(function (o) { return o.status === 'delivered'; }).length;
+      document.getElementById('sRev').textContent = NI9NE.sar(orders.filter(function (o) { return o.status !== 'cancelled'; })
+        .reduce(function (s, o) { return s + o.total; }, 0));
+    }
+
+    async function loadOrders() {
+      orders = await NI9NE.api.allOrders();
+      renderOrders();
+    }
+
+    document.getElementById('filters').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-f]');
+      if (!b) return;
+      ofilter = b.dataset.f;
+      document.querySelectorAll('#filters .tab').forEach(function (x) { x.classList.toggle('on', x === b); });
+      renderOrders();
+    });
+
+    /* ---------- products ---------- */
+    function renderProducts() {
+      document.getElementById('plist').innerHTML = draft.products.map(function (p) {
+        return '<div class="glass pcard2" data-id="' + NI9NE.esc(p.id) + '">' +
+          '<div class="pc-head"><span class="pid">' + NI9NE.esc(p.id) + '</span></div>' +
+          '<label class="fi-l">الاسم<input class="fi f-name" value="' + NI9NE.esc(p.name) + '"></label>' +
+          '<label class="fi-l">الوصف<textarea class="fi f-desc" rows="2">' + NI9NE.esc(p.desc) + '</textarea></label>' +
+          '<div class="row3">' +
+            '<label class="fi-l">السعر (ر.س)<input type="number" min="1" step="0.5" class="fi f-price" value="' + NI9NE.esc(p.price) + '"></label>' +
+            '<label class="fi-l">الوحدة<input class="fi f-unit" value="' + NI9NE.esc(p.unit) + '"></label>' +
+            '<label class="fi-l">المدة (يوم)<input type="number" min="0" class="fi f-days" value="' + NI9NE.esc(p.days) + '"></label>' +
+          '</div>' +
+          '<label class="fi-l">المميزات<textarea class="fi f-feat" rows="6">' + NI9NE.esc((p.features || []).join('\n')) + '</textarea></label>' +
+        '</div>';
+      }).join('');
+    }
+
+    function collectProducts() {
+      return [].map.call(document.querySelectorAll('.pcard2'), function (card) {
+        return {
+          id: card.dataset.id,
+          name: card.querySelector('.f-name').value.trim(),
+          desc: card.querySelector('.f-desc').value.trim(),
+          price: Number(card.querySelector('.f-price').value),
+          unit: card.querySelector('.f-unit').value.trim(),
+          days: Number(card.querySelector('.f-days').value) || 0,
+          features: card.querySelector('.f-feat').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean)
+        };
+      });
+    }
+
+    /* ---------- payments ---------- */
+    function renderPayments() {
+      document.getElementById('mlist').innerHTML = draft.payments.map(function (m) {
+        return '<div class="glass mcard" data-id="' + NI9NE.esc(m.id || '') + '">' +
+          '<div class="mc-head">' +
+            '<b class="mlabel">' + NI9NE.esc(m.label || 'طريقة دفع جديدة') + '</b>' +
+            '<label class="switch"><input type="checkbox" class="m-active"' + (m.active ? ' checked' : '') + '><span></span></label>' +
+          '</div>' +
+          '<label class="fi-l">اسم الطريقة<input class="fi m-label" value="' + NI9NE.esc(m.label || '') + '"></label>' +
+          '<label class="fi-l">اسم البنك<input class="fi m-bank" value="' + NI9NE.esc(m.bank || '') + '"></label>' +
+          '<label class="fi-l">اسم صاحب الحساب<input class="fi m-holder" value="' + NI9NE.esc(m.holder || '') + '"></label>' +
+          '<label class="fi-l">الآيبان<input class="fi m-iban" dir="ltr" value="' + NI9NE.esc(m.iban || '') + '"></label>' +
+          '<div class="mc-foot"><button class="gbtn sm m-del">حذف</button></div>' +
+        '</div>';
+      }).join('') || '<div class="glass empty-box"><b>لا توجد طرق دفع. أضف واحدة.</b></div>';
+    }
+
+    function collectPayments() {
+      return [].map.call(document.querySelectorAll('.mcard'), function (card) {
+        return {
+          id: card.dataset.id || '',
+          label: card.querySelector('.m-label').value.trim(),
+          bank: card.querySelector('.m-bank').value.trim(),
+          holder: card.querySelector('.m-holder').value.trim(),
+          iban: card.querySelector('.m-iban').value.trim(),
+          active: card.querySelector('.m-active').checked
+        };
+      });
+    }
+
+    document.getElementById('addM').addEventListener('click', function () {
+      draft.payments = collectPayments();
+      draft.payments.push({ id: '', label: '', bank: '', holder: '', iban: '', active: false });
+      renderPayments();
+    });
+
+    document.getElementById('mlist').addEventListener('click', function (e) {
+      if (!e.target.closest('.m-del')) return;
+      var card = e.target.closest('.mcard');
+      var idx = [].indexOf.call(document.querySelectorAll('.mcard'), card);
+      draft.payments = collectPayments();
+      draft.payments.splice(idx, 1);
+      renderPayments();
+    });
+
+    document.getElementById('mlist').addEventListener('input', function (e) {
+      var card = e.target.closest('.mcard');
+      if (card && e.target.classList.contains('m-label')) card.querySelector('.mlabel').textContent = e.target.value || 'طريقة دفع جديدة';
+    });
+
+    /* ---------- save ---------- */
+    async function saveAll() {
+      var next = { products: collectProducts(), payments: collectPayments() };
+      try {
+        await NI9NE.api.adminSaveSettings(next);
+        NI9NE.toast('تم حفظ الإعدادات');
+        draft = await NI9NE.api.adminGetSettings();
+        renderProducts();
+        renderPayments();
+      } catch (e) {
+        NI9NE.toast(e.message);
+      }
+    }
+
+    document.querySelectorAll('[data-save]').forEach(function (b) { b.addEventListener('click', saveAll); });
+
+    /* ---------- order status & receipts ---------- */
+    document.addEventListener('change', async function (e) {
+      if (!e.target.classList.contains('ostat')) return;
+      try {
+        await NI9NE.api.updateOrder(e.target.dataset.id, e.target.value);
+        NI9NE.toast('تم تحديث حالة الطلب');
+        await loadOrders();
+      } catch (err) { NI9NE.toast(err.message); }
+    });
+
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-img]');
+      if (t) NI9NE.openImage(t.dataset.img);
+    });
+
+    /* ---------- boot ---------- */
+    NI9NE.init('admin').then(async function () {
+      var u = NI9NE.state.user;
+      if (NI9NE.state.mode === 'live' && (!u || !u.isAdmin)) {
+        document.getElementById('gate').hidden = false;
+        return;
+      }
+      document.getElementById('panel').hidden = false;
+      try {
+        draft = await NI9NE.api.adminGetSettings();
+        renderProducts();
+        renderPayments();
+        await loadOrders();
+      } catch (e) {
+        document.getElementById('panel').hidden = true;
+        document.getElementById('gate').hidden = false;
+      }
+    });
+  </script>
+</body>
+</html>

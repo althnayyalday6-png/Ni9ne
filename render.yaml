@@ -1,0 +1,27 @@
+# Render Blueprint — deploys the LIVE version (Discord login, admin panel, orders).
+# The DEMO version is a Static Site that uses the same /public folder (see README).
+services:
+  - type: web
+    name: ni9ne-live
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DISCORD_CLIENT_ID
+        sync: false
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
+      - key: DISCORD_REDIRECT_URI
+        sync: false          # e.g. https://ni9ne-live.onrender.com/auth/callback
+      - key: DISCORD_BOT_TOKEN
+        sync: false
+      - key: DISCORD_GUILD_ID
+        sync: false
+      - key: DISCORD_ADMIN_ROLE_ID
+        sync: false

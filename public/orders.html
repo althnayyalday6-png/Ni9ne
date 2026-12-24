@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>طلباتي | NI9NE</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main>
+    <div class="page-hero">
+      <div class="wrap">
+        <span class="eyebrow">الطلبات</span>
+        <h1>طلباتي</h1>
+        <p>تابع حالة كل طلب، وأعد طلب أي منتج بضغطة واحدة.</p>
+      </div>
+    </div>
+
+    <section style="padding-top:30px">
+      <div class="wrap">
+        <div id="gate" class="glass empty-box" hidden>
+          <h2 style="font-size:1.5rem;color:var(--ink);margin-bottom:8px">سجّل دخولك لعرض طلباتك</h2>
+          <p>اربط حسابك بديسكورد لتظهر طلباتك وفواتيرك هنا.</p>
+          <div style="margin-top:20px"><button class="gbtn solid big" id="loginGo">ربط ديسكورد</button></div>
+        </div>
+
+        <div id="panel" hidden>
+          <div class="sumrow">
+            <div class="glass sum reveal"><b id="sAll">0</b><span>إجمالي الطلبات</span></div>
+            <div class="glass sum reveal"><b id="sAct">0</b><span>طلبات قيد المعالجة</span></div>
+            <div class="glass sum reveal"><b id="sSpent">0 ر.س</b><span>إجمالي المدفوع</span></div>
+          </div>
+
+          <div class="tabs" id="tabs">
+            <button class="tab on" data-f="all">الكل</button>
+            <button class="tab" data-f="pending">قيد المراجعة</button>
+            <button class="tab" data-f="paid">تم الدفع</button>
+            <button class="tab" data-f="delivered">تم التسليم</button>
+            <button class="tab" data-f="cancelled">ملغي</button>
+          </div>
+
+          <div id="list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="assets/js/common.js"></script>
+  <script>
+    var orders = [];
+    var filter = 'all';
+
+    function stepsHTML(status) {
+      if (status === 'cancelled') {
+        return '<div class="steps"><div class="step cancel">ملغي</div><div class="step cancel"></div><div class="step cancel"></div></div>';
+      }
+      var stage = status === 'delivered' ? 2 : status === 'paid' ? 1 : 0;
+      return '<div class="steps">' + NI9NE.STEP_AR.map(function (label, i) {
+        var cls = i < stage ? 'done' : i === stage ? (stage === 2 ? 'done' : 'cur') : '';
+        return '<div class="step ' + cls + '">' + label + '</div>';
+      }).join('') + '</div>';
+    }
+
+    function card(o) {
+      var items = o.items.map(function (i) {
+        return '<li><span>' + NI9NE.esc(i.name) + ' × ' + i.qty + '</span><b>' + NI9NE.sar(i.price * i.qty) + '</b></li>';
+      }).join('');
+      var disc = o.discount ? '<small>خصم ' + NI9NE.esc(o.coupon) + ': −' + NI9NE.sar(o.discount) + '</small>' : '';
+      return '<article class="glass ord reveal">' +
+        '<div class="oh"><div><b>#' + NI9NE.esc(o.id) + '</b><small>' + new Date(o.createdAt).toLocaleDateString('ar-SA', { day: 'numeric', month: 'long', year: 'numeric' }) + '</small></div>' +
+        '<span class="st ' + NI9NE.esc(o.status) + '">' + (NI9NE.STATUS_AR[o.status] || o.status) + '</span></div>' +
+        stepsHTML(o.status) +
+        '<ul class="oi">' + items + '</ul>' +
+        '<div class="of"><div><small>الإجمالي</small><b>' + NI9NE.sar(o.total) + '</b>' + disc + '</div>' +
+        '<button class="gbtn p" data-reorder="' + NI9NE.esc(o.id) + '">إعادة الطلب</button></div>' +
+        '</article>';
+    }
+
+    function render() {
+      var sum = orders.reduce(function (s, o) { return o.status === 'cancelled' ? s : s + o.total; }, 0);
+      var active = orders.filter(function (o) { return o.status === 'pending' || o.status === 'paid'; }).length;
+      document.getElementById('sAll').textContent = orders.length;
+      document.getElementById('sAct').textContent = active;
+      document.getElementById('sSpent').textContent = NI9NE.sar(sum);
+
+      var list = filter === 'all' ? orders : orders.filter(function (o) { return o.status === filter; });
+      document.getElementById('list').innerHTML = list.length
+        ? list.map(card).join('')
+        : '<div class="glass empty-box"><h3 style="font-size:1.3rem;color:var(--ink);margin-bottom:6px">لا توجد طلبات هنا</h3><p>ابدأ باختيار بوتك من الصفحة الرئيسية.</p><div style="margin-top:18px"><a class="gbtn p big" href="index.html#bot">تصفح البوتات</a></div></div>';
+      NI9NE.observeReveal();
+    }
+
+    async function load() {
+      try {
+        orders = await NI9NE.api.myOrders();
+        render();
+      } catch (e) {
+        NI9NE.toast(e.message);
+      }
+    }
+
+    document.getElementById('tabs').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-f]');
+      if (!b) return;
+      filter = b.dataset.f;
+      document.querySelectorAll('#tabs .tab').forEach(function (x) { x.classList.toggle('on', x === b); });
+      render();
+    });
+
+    document.getElementById('list').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-reorder]');
+      if (!b) return;
+      var o = orders.find(function (x) { return x.id === b.dataset.reorder; });
+      if (!o) return;
+      o.items.forEach(function (i) { for (var k = 0; k < i.qty; k++) NI9NE.cart.add(i.id); });
+      NI9NE.toast('تمت إعادة الطلب إلى السلة');
+    });
+
+    document.getElementById('loginGo').addEventListener('click', function () {
+      document.querySelector('[data-action="login"]').click();
+    });
+
+    NI9NE.init('orders').then(function () {
+      if (!NI9NE.state.user) {
+        document.getElementById('gate').hidden = false;
+        return;
+      }
+      document.getElementById('panel').hidden = false;
+      load();
+    });
+  </script>
+</body>
+</html>

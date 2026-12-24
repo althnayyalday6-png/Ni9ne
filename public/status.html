@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>حالة الخدمات | NI9NE</title>
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main>
+    <div class="page-hero">
+      <div class="wrap">
+        <span class="eyebrow">الحالة</span>
+        <h1>كل الأنظمة شغالة</h1>
+        <p>حالة البوتات والموقع وديسكورد مباشرة. يتم التحديث تلقائيًا كل 30 ثانية.</p>
+        <div class="live" style="margin-top:14px">
+          <span class="pill" style="margin:0">مباشر</span>
+          <span>آخر تحديث <b id="lastUpd">--:--:--</b></span>
+          <button class="gbtn p sm" id="refresh">تحديث الآن</button>
+        </div>
+      </div>
+    </div>
+
+    <section style="padding-top:30px">
+      <div class="wrap">
+        <div class="ring-wrap">
+          <div class="ring-card glass reveal">
+            <div>
+              <div class="ring">
+                <svg viewBox="0 0 120 120">
+                  <circle class="bgc" cx="60" cy="60" r="50"></circle>
+                  <circle class="fg2" id="ringArc" cx="60" cy="60" r="50"></circle>
+                </svg>
+                <div class="num"><span id="ringNum">0%</span></div>
+              </div>
+              <p style="color:var(--muted);margin-top:12px">التوفر العام لكل الخدمات</p>
+            </div>
+          </div>
+          <div class="kpis">
+            <div class="kpi glass reveal"><b id="kServers">45</b><span>سيرفر متصل بالبوتات</span></div>
+            <div class="kpi glass reveal"><b id="kPing">56 ms</b><span>زمن الاستجابة لديسكورد</span></div>
+            <div class="kpi glass reveal"><b>99.9%</b><span>نسبة التشغيل آخر 30 يوم</span></div>
+            <div class="kpi glass reveal"><b>0</b><span>انقطاعات كبيرة هذا الشهر</span></div>
+          </div>
+        </div>
+
+        <div id="services"></div>
+
+        <div class="glass inc reveal">
+          <h3 style="font-size:1.3rem;margin-bottom:8px">سجل الأحداث</h3>
+          <ul style="padding:0">
+            <li><b>صيانة مجدولة للوحة التحكم</b><small>منذ 6 أيام — اكتملت بنجاح، المدة 12 دقيقة</small></li>
+            <li><b>تحسين سرعة بوت التذاكر</b><small>منذ 12 يومًا — تم نشر التحديث بدون انقطاع</small></li>
+            <li><b>ترقية نظام الدعم الذكي</b><small>منذ 3 أسابيع — مكتملة</small></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+
+  <script src="assets/js/common.js"></script>
+  <script>
+    var SERVICES = [
+      { name: 'البوتات', desc: 'تعمل على سيرفرات العملاء', icon: '<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 4v4M8 14h.01M16 14h.01"/>', up: 98, uptime: '24h 48m' },
+      { name: 'الموقع ولوحة التحكم', desc: 'شغال بدون انقطاع', icon: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/>', up: 100, uptime: '24h 47m' },
+      { name: 'ديسكورد', desc: 'زمن الاتصال مع واجهة ديسكورد', icon: '<path d="M4 4h16v12H8l-4 4z"/>', up: 92, uptime: 'ping' },
+      { name: 'بوت التذاكر الذكي', desc: 'زمن استجابة الذكاء الاصطناعي', icon: '<path d="M12 3v18M3 12h18"/>', up: 76, uptime: '1.2s', warn: true }
+    ];
+
+    function bars(warn) {
+      var out = '';
+      for (var i = 0; i < 30; i++) {
+        var h = 40 + Math.round(Math.random() * 60);
+        out += '<i class="' + (warn && i > 24 ? 'warn' : '') + '" data-h="' + h + '"></i>';
+      }
+      return '<div class="bars">' + out + '</div>';
+    }
+
+    function renderServices() {
+      document.getElementById('services').innerHTML = SERVICES.map(function (s) {
+        return '<div class="glass svc reveal">' +
+          '<div class="si"><svg viewBox="0 0 24 24">' + s.icon + '</svg></div>' +
+          '<div><h3>' + s.name + '</h3><p>' + s.desc + '</p>' + bars(s.warn) + '</div>' +
+          '<span class="pill ' + (s.warn ? 'warn' : '') + '">' + (s.warn ? 'بطيء قليلاً' : 'شغال') + '</span>' +
+          '</div>';
+      }).join('');
+      animateBars();
+    }
+
+    function animateBars() {
+      setTimeout(function () {
+        document.querySelectorAll('.bars i').forEach(function (b) { b.style.height = b.dataset.h + '%'; });
+      }, 150);
+    }
+
+    function setRing(pct) {
+      var c = 2 * Math.PI * 50;
+      var arc = document.getElementById('ringArc');
+      arc.style.strokeDasharray = (c * pct / 100) + ' ' + c;
+      document.getElementById('ringNum').textContent = pct.toFixed(1) + '%';
+    }
+
+    function refresh() {
+      document.getElementById('kPing').textContent = (45 + Math.floor(Math.random() * 30)) + ' ms';
+      document.getElementById('kServers').textContent = 40 + Math.floor(Math.random() * 10);
+      document.getElementById('lastUpd').textContent = new Date().toLocaleTimeString('ar-SA', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      renderServices();
+    }
+
+    NI9NE.init('status').then(function () {
+      renderServices();
+      setRing(99.9);
+      refresh();
+      NI9NE.observeReveal();
+      setInterval(refresh, 30000);
+      document.getElementById('refresh').addEventListener('click', refresh);
+    });
+  </script>
+</body>
+</html>
