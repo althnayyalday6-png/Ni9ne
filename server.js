@@ -1,10 +1,10 @@
 'use strict';
 /*
- * NI9NE — live server (v6)
+ * NI9NE — live server (v6, with 404 fix)
  * - Discord OAuth2 login (identify scope)
  * - Admin = holds DISCORD_ADMIN_ROLE_ID in DISCORD_GUILD_ID (checked live via the bot token)
- * - Settings (products, prices, features, payment methods) stored in data/settings.json, editable by admins
- * - Orders: prices and coupons are always computed on the server; payer name and receipt are required
+ * - Settings (products, prices, features, payment methods) stored in data/settings.json
+ * - Orders: prices and coupons are computed on the server; payer name and receipt are required
  */
 const path = require('path');
 const fs = require('fs');
@@ -305,7 +305,13 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
 
 /* ---------- static site ---------- */
 app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
-app.use((req, res) => res.status(404).sendFile(path.join(__dirname, 'public', 'index.html')));
+
+// A missing file with an extension (style.css, common.js, a picture) must return 404,
+// not the home page. Only real page routes fall back to index.html.
+app.use((req, res) => {
+  if (path.extname(req.path)) return res.status(404).end();
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
 
 const missing = ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'DISCORD_REDIRECT_URI', 'DISCORD_BOT_TOKEN', 'DISCORD_GUILD_ID', 'DISCORD_ADMIN_ROLE_ID']
   .filter(k => !process.env[k]);
