@@ -1,10 +1,8 @@
 'use strict';
 /*
- * NI9NE — live server (v6, with 404 fix)
- * - Discord OAuth2 login (identify scope)
- * - Admin = holds DISCORD_ADMIN_ROLE_ID in DISCORD_GUILD_ID (checked live via the bot token)
- * - Settings (products, prices, features, payment methods) stored in data/settings.json
- * - Orders: prices and coupons are computed on the server; payer name and receipt are required
+ * NI9NE — live server (v6.1)
+ * - Discord OAuth2 login, admin role check, settings, orders (see README)
+ * - Static files served explicitly, with a startup check and a /api/diag page
  */
 const path = require('path');
 const fs = require('fs');
@@ -16,6 +14,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const IS_PROD = process.env.NODE_ENV === 'production';
 const DISCORD_API = 'https://discord.com/api/v10';
+const PUBLIC_DIR = path.join(__dirname, 'public');
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const ORDERS_FILE = path.join(DATA_DIR, 'orders.json');
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
@@ -23,6 +22,10 @@ const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 const STATUSES = ['pending', 'paid', 'delivered', 'cancelled'];
 const COUPONS = { SALEM10: 10, NI9NE20: 20 };
 const MAX_RECEIPT_CHARS = 2000000;
+const REQUIRED_FILES = [
+  'index.html', 'orders.html', 'my-bots.html', 'checkout.html', 'admin.html', 'status.html',
+  'assets/css/style.css', 'assets/js/common.js', 'assets/img/logo-ink.png', 'assets/img/logo-white.png'
+];
 
 const DEFAULT_SETTINGS = {
   products: [
@@ -68,7 +71,7 @@ function getSettings() {
 }
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
-/* ---------- settings validation (admin input) ---------- */
+/* ---------- settings validation ---------- */
 function validateSettings(input, current) {
   if (!input || !Array.isArray(input.products) || !Array.isArray(input.payments)) return { error: 'بيانات غير صحيحة' };
 
@@ -82,10 +85,7 @@ function validateSettings(input, current) {
     if (!name) return { error: 'اسم المنتج مطلوب' };
     const features = (Array.isArray(p.features) ? p.features : []).map(f => str(f, 80)).filter(Boolean).slice(0, 12);
     products.push({
-      id: base.id,
-      name,
-      desc: str(p.desc, 200),
-      price,
+      id: base.id, name, desc: str(p.desc, 200), price,
       unit: str(p.unit, 30),
       days: Math.max(0, Math.min(3650, Math.round(Number(p.days) || 0))),
       features
@@ -101,10 +101,7 @@ function validateSettings(input, current) {
     if (!/^[A-Z0-9]{8,34}$/.test(iban)) return { error: `الآيبان غير صحيح في "${label}"` };
     payments.push({
       id: str(m.id, 40) || 'pay-' + crypto.randomBytes(3).toString('hex'),
-      label,
-      bank: str(m.bank, 60),
-      holder: str(m.holder, 60),
-      iban,
+      label, bank: str(m.bank, 60), holder: str(m.holder, 60), iban,
       active: m.active === true
     });
   }
@@ -140,6 +137,27 @@ function requireLogin(req, res, next) {
   if (!req.session || !req.session.user) return res.status(401).json({ error: 'سجّل دخولك أولًا' });
   next();
 }
+
+/* ---------- diagnostics (no secrets) ---------- */
+function assetReport() {
+  return REQUIRED_FILES.map(f => {
+    const full = path.join(PUBLIC_DIR, f);
+    const ok = fs.existsSync(full);
+    return { file: f, exists: ok, bytes: ok ? fs.statSync(full).size : 0 };
+  });
+}
+app.get('/api/diag', (req, res) => {
+  const report = assetReport();
+  res.json({
+    ok: report.every(r => r.exists),
+    publicDir: PUBLIC_DIR,
+    files: report,
+    env: {
+      discordConfigured: ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'DISCORD_REDIRECT_URI', 'DISCORD_BOT_TOKEN', 'DISCORD_GUILD_ID', 'DISCORD_ADMIN_ROLE_ID']
+        .every(k => !!process.env[k])
+    }
+  });
+});
 
 /* ---------- health & public data ---------- */
 app.get('/api/health', (req, res) => res.json({ ok: true }));
@@ -261,10 +279,7 @@ app.post('/api/orders', requireLogin, (req, res) => {
     discount,
     coupon: code,
     total: subtotal - discount,
-    payment: {
-      methodId: method.id, label: method.label, bank: method.bank, iban: method.iban,
-      senderName, receipt
-    },
+    payment: { methodId: method.id, label: method.label, bank: method.bank, iban: method.iban, senderName, receipt },
     status: 'pending',
     createdAt: new Date().toISOString()
   };
@@ -304,18 +319,32 @@ app.put('/api/admin/settings', requireAdmin, (req, res) => {
 });
 
 /* ---------- static site ---------- */
-app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
+// Assets are served explicitly so a missing file is a real 404, never the HTML page.
+app.use('/assets', express.static(path.join(PUBLIC_DIR, 'assets'), {
+  fallthrough: false,
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.css')) res.setHeader('Content-Type', 'text/css; charset=utf-8');
+    if (filePath.endsWith('.js')) res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+  }
+}));
+app.use(express.static(PUBLIC_DIR, { extensions: ['html'] }));
 
-// A missing file with an extension (style.css, common.js, a picture) must return 404,
-// not the home page. Only real page routes fall back to index.html.
-app.use((req, res) => {
-  if (path.extname(req.path)) return res.status(404).end();
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+app.use((err, req, res, next) => {
+  if (err && err.statusCode === 404) return res.status(404).send('Not found: ' + req.path);
+  next(err);
 });
 
-const missing = ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'DISCORD_REDIRECT_URI', 'DISCORD_BOT_TOKEN', 'DISCORD_GUILD_ID', 'DISCORD_ADMIN_ROLE_ID']
+app.use((req, res) => {
+  if (path.extname(req.path)) return res.status(404).send('Not found: ' + req.path);
+  res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
+});
+
+/* ---------- startup check ---------- */
+const missingFiles = assetReport().filter(r => !r.exists).map(r => r.file);
+if (missingFiles.length) console.error('MISSING FILES in public/:', missingFiles.join(', '));
+const missingEnv = ['DISCORD_CLIENT_ID', 'DISCORD_CLIENT_SECRET', 'DISCORD_REDIRECT_URI', 'DISCORD_BOT_TOKEN', 'DISCORD_GUILD_ID', 'DISCORD_ADMIN_ROLE_ID']
   .filter(k => !process.env[k]);
-if (missing.length) console.warn('Missing env vars (login/admin will not work):', missing.join(', '));
+if (missingEnv.length) console.warn('Missing env vars (login/admin will not work):', missingEnv.join(', '));
 
 module.exports = { app, validateSettings, DEFAULT_SETTINGS };
 
